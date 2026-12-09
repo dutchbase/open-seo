@@ -1,3 +1,4 @@
+import { env as runtimeEnv } from "cloudflare:workers";
 import { createMcpHandler } from "agents/mcp/server";
 import {
   hostHeaderValidationResponse,
@@ -8,6 +9,7 @@ import {
   WebStandardStreamableHTTPServerTransport,
 } from "@modelcontextprotocol/server";
 import { getHostedBaseUrl } from "@/lib/auth";
+import { getAuthMode } from "@/lib/auth-mode";
 import { MCP_SCOPE } from "@/lib/oauth-resource";
 import { resolveCloudflareAccessContext } from "@/middleware/ensure-user/cloudflareAccess";
 import { resolveLocalNoAuthContext } from "@/middleware/ensure-user/delegated";
@@ -202,11 +204,14 @@ export async function handleAuthenticatedOpenSeoMcpRequest(
     return new Response("MCP scope required", { status: 403 });
   }
 
-  const hostedUrl = new URL(getHostedBaseUrl());
+  const passwordMode = getAuthMode(runtimeEnv.AUTH_MODE) === "password";
+  const appUrl = new URL(
+    passwordMode ? getPublicOrigin(request) : getHostedBaseUrl(),
+  );
   const origin = request.headers.get("Origin");
   if (
     origin &&
-    origin !== hostedUrl.origin &&
+    origin !== appUrl.origin &&
     origin !== SURFMIND_CHROME_EXTENSION_ORIGIN
   ) {
     return withMcpCors(new Response("Invalid Origin", { status: 403 }));
@@ -245,6 +250,7 @@ export async function handleAuthenticatedOpenSeoMcpRequest(
   // ctx.props.
   const requestProps = createWorkersOAuthMcpProps({
     ...authContext,
+    ...(passwordMode ? { baseUrl: appUrl.origin } : {}),
     role: membership.role,
     // The only per-request client signal that reaches a tools/call: initialize's
     // clientInfo is long gone by then and this transport never populates
@@ -252,7 +258,7 @@ export async function handleAuthenticatedOpenSeoMcpRequest(
     userAgent: request.headers.get("user-agent") ?? undefined,
   });
   return createRequestHandler(requestProps, await supportsMcpApps(request), [
-    hostedUrl.hostname,
+    appUrl.hostname,
     SURFMIND_CHROME_EXTENSION_HOSTNAME,
   ])(request, env, ctx);
 }

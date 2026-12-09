@@ -21,6 +21,7 @@ import { getAuthMode, isHostedAuthMode, usesBetterAuth } from "@/lib/auth-mode";
 import { createApiKeyPlugin } from "@/lib/auth-api-key";
 import { getActiveOrganizationId } from "@/lib/auth-session";
 import { createBaseAuthConfig } from "@/lib/auth-config";
+import { getTrustedOrigins } from "@/lib/auth-origins";
 import {
   getHostedTurnstileSecretKey,
   hasHostedTurnstileConfig,
@@ -283,7 +284,7 @@ function createAuth() {
     // never serves social sign-in, so the placeholder baseUrl there is
     // harmless.
     onAPIError: { errorURL: `${baseUrl}/auth-error` },
-    trustedOrigins: getTrustedOrigins(baseUrl),
+    trustedOrigins: getTrustedOrigins(baseUrl, env.OPENSEO_ADDITIONAL_ORIGINS),
     database,
     plugins: [
       ...baseAuthConfig.plugins,
@@ -507,21 +508,6 @@ async function syncHostedSignupContact(user: {
       error,
     });
   }
-}
-
-function getTrustedOrigins(baseUrl: string) {
-  const trustedOrigins = [baseUrl];
-
-  if (process.env.NODE_ENV !== "production") {
-    trustedOrigins.push(
-      "http://open-seo.localhost:1355",
-      "http://*.open-seo.localhost:1355",
-      "https://open-seo.localhost:1355",
-      "https://*.open-seo.localhost:1355",
-    );
-  }
-
-  return trustedOrigins;
 }
 
 export function getHostedBaseUrl() {

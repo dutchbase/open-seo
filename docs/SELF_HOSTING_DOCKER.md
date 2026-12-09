@@ -83,6 +83,16 @@ Set `BETTER_AUTH_URL=https://seo.example.com` before the first start, or run `do
 
 Only Nginx is published, and only on the host's loopback address; storage, the crawl gateway and the runtime stay private. Crawls reach public addresses on ports 80 and 443 only; crawling private sites is intentionally unsupported.
 
+### Serve the same installation on multiple origins
+
+Keep the primary address in `BETTER_AUTH_URL`. Set `OPENSEO_ADDITIONAL_ORIGINS=https://seo.dutchbase.nl` to allow a second address, or separate several origins with commas. Use HTTPS for network addresses. HTTP is allowed for local loopback addresses. Enter each scheme and host with its port if needed. Paths, queries, fragments and wildcards are invalid.
+
+Route each host to the same `web` service. When the reverse proxy terminates TLS, preserve the original `Host` and set `X-Forwarded-Proto: https`. Apply the setting with `docker compose up -d --force-recreate init web crawl-gateway`.
+
+In the Google OAuth client, register the complete redirect URI for each origin and integration you use. For example, add `https://seo.dutchbase.nl/api/gsc/oauth/callback` for Search Console and `https://seo.dutchbase.nl/api/ga4/oauth/callback` for Analytics alongside the primary host's existing redirect URIs.
+
+For OAuth-based MCP connections, use the primary address in `BETTER_AUTH_URL`. API-key clients can use any configured address.
+
 ## Updates
 
 Make a backup, then pull the new image and restart:

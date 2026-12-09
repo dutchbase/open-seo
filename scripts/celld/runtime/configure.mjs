@@ -48,6 +48,7 @@ if (
 await cp("/opt/openseo", `${root}/app`, { recursive: true });
 const config = JSON.parse(await readFile(`${root}/app/wrangler.json`, "utf8"));
 const allowed = [
+  "OPENSEO_ADDITIONAL_ORIGINS",
   "DATAFORSEO_API_KEY",
   "TREG_API_TOKEN",
   "CONTEXT_API_KEY",

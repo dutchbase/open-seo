@@ -1,6 +1,6 @@
 import type { CreateMcpHandlerOptions } from "agents/mcp/server";
 import { McpServer } from "@modelcontextprotocol/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createWorkersOAuthMcpProps,
   MCP_AUTH_CONTEXT_PROP,
@@ -21,8 +21,9 @@ const authRepositoryMocks = vi.hoisted(() => ({
   getMembership: vi.fn(),
 }));
 const findClaimingUser = vi.hoisted(() => vi.fn());
+const { env } = vi.hoisted(() => ({ env: {} as Record<string, string> }));
 
-vi.mock("cloudflare:workers", () => ({ env: {} }));
+vi.mock("cloudflare:workers", () => ({ env }));
 vi.mock("@/server/auth/repositories/AuthRepository", () => ({
   AuthRepository: authRepositoryMocks,
 }));
@@ -217,6 +218,39 @@ describe("handleAuthenticatedOpenSeoMcpRequest", () => {
   beforeEach(() => {
     authRepositoryMocks.getMembership.mockResolvedValue({ role: "owner" });
     findClaimingUser.mockResolvedValue(null);
+  });
+
+  afterEach(() => {
+    delete env.AUTH_MODE;
+    delete env.BETTER_AUTH_URL;
+    delete env.OPENSEO_ADDITIONAL_ORIGINS;
+  });
+
+  it("accepts an authenticated MCP browser request on the additional host", async () => {
+    env.AUTH_MODE = "password";
+    env.BETTER_AUTH_URL = "https://open-seo.test";
+    const additionalOrigin = "https://secondary.example.com";
+    env.OPENSEO_ADDITIONAL_ORIGINS = additionalOrigin;
+    const request = new Request(
+      `${additionalOrigin}/mcp`,
+      createMcpRequest({ Origin: additionalOrigin }),
+    );
+
+    const response = await handleAuthenticatedOpenSeoMcpRequest(
+      request,
+      hostedProps(),
+      {},
+      ctx,
+    );
+
+    expect(response.status).toBe(200);
+    expect(selfHostedAuthMocks.createOpenSeoMcpServer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        [MCP_AUTH_CONTEXT_PROP]: expect.objectContaining({
+          baseUrl: additionalOrigin,
+        }),
+      }),
+    );
   });
 
   it("accepts the provider's encrypted identity and MCP scope fallback", async () => {

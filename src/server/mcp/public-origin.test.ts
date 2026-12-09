@@ -7,26 +7,61 @@ vi.mock("cloudflare:workers", () => ({ env }));
 afterEach(() => {
   delete env.AUTH_MODE;
   delete env.BETTER_AUTH_URL;
+  delete env.OPENSEO_ADDITIONAL_ORIGINS;
   delete env.OPENSEO_OPERATOR_SECRET;
 });
 
 describe("getPublicOrigin", () => {
-  it("uses the configured origin, not forwarded headers, in password mode", () => {
+  it("uses the configured origin when additional origins are empty", () => {
     env.AUTH_MODE = "password";
     env.BETTER_AUTH_URL = "https://seo.example.com";
+    env.OPENSEO_ADDITIONAL_ORIGINS = "";
     const request = new Request("http://runtime:8080/mcp", {
       headers: {
         "x-forwarded-proto": "https",
-        "x-forwarded-host": "evil.test",
+        "x-forwarded-host": "secondary.example.com",
       },
     });
 
     expect(getPublicOrigin(request)).toBe("https://seo.example.com");
   });
 
+  it.each([
+    ["seo.example.com", "https://seo.example.com"],
+    ["secondary.example.com", "https://secondary.example.com"],
+    ["unknown.example.com", "https://seo.example.com"],
+  ])("selects the public origin for forwarded host %s", (host, expected) => {
+    env.AUTH_MODE = "password";
+    env.BETTER_AUTH_URL = "https://seo.example.com";
+    env.OPENSEO_ADDITIONAL_ORIGINS = "https://secondary.example.com";
+    const request = new Request("http://runtime:8080/mcp", {
+      headers: {
+        "x-forwarded-proto": "https",
+        "x-forwarded-host": host,
+      },
+    });
+
+    expect(getPublicOrigin(request)).toBe(expected);
+  });
+
+  it("uses the HTTPS request URL before forwarding headers in password mode", () => {
+    env.AUTH_MODE = "password";
+    env.BETTER_AUTH_URL = "https://seo.example.com";
+    env.OPENSEO_ADDITIONAL_ORIGINS = "https://secondary.example.com";
+    const request = new Request("https://secondary.example.com/mcp", {
+      headers: {
+        "x-forwarded-proto": "https",
+        "x-forwarded-host": "seo.example.com",
+      },
+    });
+
+    expect(getPublicOrigin(request)).toBe("https://secondary.example.com");
+  });
+
   it("honors a configured origin in no-auth mode only in the standalone edition", () => {
     env.AUTH_MODE = "local_noauth";
     env.BETTER_AUTH_URL = "http://seo.internal:3001";
+    env.OPENSEO_ADDITIONAL_ORIGINS = "https://secondary.example.com";
     const request = new Request("http://192.168.1.10:3001/mcp");
 
     // The old Docker image: BETTER_AUTH_URL may sit in its .env, no operator secret.
@@ -34,6 +69,9 @@ describe("getPublicOrigin", () => {
 
     env.OPENSEO_OPERATOR_SECRET = "s".repeat(32);
     expect(getPublicOrigin(request)).toBe("http://seo.internal:3001");
+    expect(
+      getPublicOrigin(new Request("https://secondary.example.com/mcp")),
+    ).toBe("https://secondary.example.com");
   });
 
   it("uses the forwarded public protocol and host for tunneled requests", () => {

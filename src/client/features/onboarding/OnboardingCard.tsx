@@ -23,7 +23,7 @@ export function OnboardingCard({
     <div className="w-full max-w-xl py-8">
       <div className="o-ob-brand">
         <img src="/transparent-logo.png" alt="" />
-        OpenSEO
+        Dutchbase SEO
       </div>
       <Panel as="main" className="o-ob-card">
         <nav className="o-ob-steps" aria-label="Onboarding steps">

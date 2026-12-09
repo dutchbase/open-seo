@@ -198,7 +198,7 @@ export function AuthPageCard({
       <div className="o-auth-head">
         <img
           src="/transparent-logo.png"
-          alt="OpenSEO"
+          alt="Dutchbase SEO"
           className="o-auth-logo"
         />
         <h1 className="o-auth-title">{title}</h1>

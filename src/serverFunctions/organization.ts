@@ -20,6 +20,7 @@ import { AuthRepository } from "@/server/auth/repositories/AuthRepository";
 import { sendHostedInvitationEmail } from "@/server/email/loops";
 import { ProjectService } from "@/server/features/projects/services/ProjectService";
 import { AppError } from "@/server/lib/errors";
+import { getPublicOrigin } from "@/server/mcp/public-origin";
 import { requireAuthenticatedContext } from "@/serverFunctions/middleware";
 
 /** Teams, invitations and ownership live on the Every App gateway. */
@@ -249,10 +250,12 @@ export const sendTeamInvitation = createServerFn({ method: "POST" })
       memberships.find(
         (membership) => membership.organizationId === context.organizationId,
       )?.organizationName ?? "Organization";
-    const inviteUrl = `${getHostedBaseUrl()}/accept-invitation/${invitation.id}`;
+    const hosted = isHostedAuthMode(env.AUTH_MODE);
+    const origin = hosted ? getHostedBaseUrl() : getPublicOrigin(getRequest());
+    const inviteUrl = `${origin}/accept-invitation/${invitation.id}`;
 
     // Password mode has no email transport: the inviter passes the link on.
-    if (!isHostedAuthMode(env.AUTH_MODE)) {
+    if (!hosted) {
       return { invitationId: invitation.id, inviteUrl };
     }
 

@@ -13,6 +13,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { getPublicOrigin } from "@/server/mcp/public-origin";
 import type * as OAuthModule from "./googleOAuth";
 
 const mocks = vi.hoisted(() => ({
@@ -23,9 +24,10 @@ const mocks = vi.hoisted(() => ({
   getGoogleAccountId:
     vi.fn<(idToken: string, clientId: string) => Promise<string>>(),
   resolveUserContextFromHeaders: vi.fn(),
+  env: {} as Record<string, string>,
 }));
 
-vi.mock("cloudflare:workers", () => ({ env: {} }));
+vi.mock("cloudflare:workers", () => ({ env: mocks.env }));
 vi.mock("@/lib/auth", () => ({ getAuth: mocks.getAuth }));
 vi.mock("./googleIdToken", () => ({
   getGoogleAccountId: mocks.getGoogleAccountId,
@@ -165,6 +167,9 @@ describe("Google OAuth grants", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    delete mocks.env.AUTH_MODE;
+    delete mocks.env.BETTER_AUTH_URL;
+    delete mocks.env.OPENSEO_ADDITIONAL_ORIGINS;
   });
 
   it.each([
@@ -208,6 +213,9 @@ describe("Google OAuth grants", () => {
     );
     const body = mocks.fetch.mock.calls[0][1]?.body;
     if (!(body instanceof URLSearchParams)) throw new Error("form body");
+    expect(body.get("redirect_uri")).toBe(
+      "http://localhost:3001/api/ga4/oauth/callback",
+    );
     const digest = await crypto.subtle.digest(
       "SHA-256",
       new TextEncoder().encode(body.get("code_verifier")!),
@@ -229,6 +237,60 @@ describe("Google OAuth grants", () => {
       },
     ]);
   });
+
+  it.each(["GSC_INTEGRATION", "GA4_INTEGRATION"] as const)(
+    "uses the additional host for authorization and code exchange (%s)",
+    async (integrationName) => {
+      const additionalOrigin = "https://secondary.example.com";
+      const integration = oauth[integrationName];
+      mocks.env.AUTH_MODE = "password";
+      mocks.env.BETTER_AUTH_URL = "https://primary.example.com";
+      mocks.env.OPENSEO_ADDITIONAL_ORIGINS = additionalOrigin;
+      const headers = {
+        "x-forwarded-proto": "https",
+        "x-forwarded-host": "secondary.example.com",
+      };
+      const request = new Request("http://runtime:8080/settings", { headers });
+      const authorizeUrl = new URL(
+        await oauth.createGoogleAuthorizationUrl({
+          integration,
+          userId,
+          callbackURL: `${additionalOrigin}/settings`,
+          publicOrigin: getPublicOrigin(request),
+        }),
+      );
+      const expectedRedirect = `${additionalOrigin}${integration.callbackPath}`;
+      expect(authorizeUrl.searchParams.get("redirect_uri")).toBe(
+        expectedRedirect,
+      );
+
+      mocks.resolveUserContextFromHeaders.mockResolvedValue({ userId });
+      mocks.fetch.mockResolvedValue(
+        tokenResponse({ access_token: "access-token", id_token: idToken }),
+      );
+      const callbackUrl = new URL(
+        integration.callbackPath,
+        "http://runtime:8080",
+      );
+      callbackUrl.searchParams.set(
+        "state",
+        authorizeUrl.searchParams.get("state")!,
+      );
+      callbackUrl.searchParams.set("code", "code-1");
+
+      const response = await oauth.handleGoogleOAuthCallbackRequest(
+        new Request(callbackUrl, { headers }),
+        integration,
+      );
+
+      const body = mocks.fetch.mock.calls[0][1]?.body;
+      expect(body).toBeInstanceOf(URLSearchParams);
+      expect(body instanceof URLSearchParams && body.get("redirect_uri")).toBe(
+        expectedRedirect,
+      );
+      expect(response.headers.get("Location")).toBe("/settings");
+    },
+  );
 
   it("stores one grant per user for a Google account and keeps the refresh token on re-consent", async () => {
     mocks.getGoogleAccountId.mockResolvedValue("shared-google-account");
