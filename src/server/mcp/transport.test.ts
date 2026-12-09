@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createWorkersOAuthMcpProps,
   MCP_AUTH_CONTEXT_PROP,
+  type McpProps,
 } from "@/server/mcp/context";
 import {
   handleAuthenticatedOpenSeoMcpRequest,
@@ -13,7 +14,7 @@ import {
 const selfHostedAuthMocks = vi.hoisted(() => ({
   resolveCloudflareAccessContext: vi.fn(),
   resolveLocalNoAuthContext: vi.fn(),
-  createOpenSeoMcpServer: vi.fn(),
+  createOpenSeoMcpServer: vi.fn<(props: McpProps) => void>(),
   createMcpHandler: vi.fn(),
 }));
 
@@ -45,7 +46,7 @@ vi.mock("@/lib/auth", () => ({
 }));
 
 vi.mock("@/server/mcp/server", () => ({
-  createOpenSeoMcpServer: (props?: unknown) => {
+  createOpenSeoMcpServer: (props: McpProps) => {
     selfHostedAuthMocks.createOpenSeoMcpServer(props);
     return new McpServer({
       name: "OpenSEO MCP",
@@ -244,13 +245,8 @@ describe("handleAuthenticatedOpenSeoMcpRequest", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(selfHostedAuthMocks.createOpenSeoMcpServer).toHaveBeenCalledWith(
-      expect.objectContaining({
-        [MCP_AUTH_CONTEXT_PROP]: expect.objectContaining({
-          baseUrl: additionalOrigin,
-        }),
-      }),
-    );
+    const props = selfHostedAuthMocks.createOpenSeoMcpServer.mock.calls[0]?.[0];
+    expect(props?.[MCP_AUTH_CONTEXT_PROP]?.baseUrl).toBe(additionalOrigin);
   });
 
   it("accepts the provider's encrypted identity and MCP scope fallback", async () => {

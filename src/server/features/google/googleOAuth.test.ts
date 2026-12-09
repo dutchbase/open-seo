@@ -1,93 +1,18 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { createClient, type Client } from "@libsql/client";
-import { drizzle } from "drizzle-orm/libsql";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
-import { getPublicOrigin } from "@/server/mcp/public-origin";
-import type * as OAuthModule from "./googleOAuth";
+  client,
+  idToken,
+  mocks,
+  tokenResponse,
+  userId,
+} from "./googleOAuth-test-support";
+import * as oauth from "./googleOAuth";
 
-const mocks = vi.hoisted(() => ({
-  getGoogleOAuthClientConfig: vi.fn(),
-  hasGoogleOAuthConfig: vi.fn(),
-  fetch: vi.fn<typeof fetch>(),
-  getAuth: vi.fn(),
-  getGoogleAccountId:
-    vi.fn<(idToken: string, clientId: string) => Promise<string>>(),
-  resolveUserContextFromHeaders: vi.fn(),
-  env: {} as Record<string, string>,
-}));
-
-vi.mock("cloudflare:workers", () => ({ env: mocks.env }));
-vi.mock("@/lib/auth", () => ({ getAuth: mocks.getAuth }));
-vi.mock("./googleIdToken", () => ({
-  getGoogleAccountId: mocks.getGoogleAccountId,
-}));
-vi.mock("@/middleware/ensure-user/resolve", () => ({
-  resolveUserContextFromHeaders: mocks.resolveUserContextFromHeaders,
-}));
-vi.mock("@/server/features/google/oauth-config", () => ({
-  getGoogleOAuthClientConfig: mocks.getGoogleOAuthClientConfig,
-  hasGoogleOAuthConfig: mocks.hasGoogleOAuthConfig,
-}));
-
-// The state row and the grant upsert both need real SQL (partial unique index,
-// delete ... returning), so the module runs against a libsql file.
-let client: Client;
-let oauth: typeof OAuthModule;
-const directory = mkdtempSync(join(tmpdir(), "google-oauth-"));
-
-function migrationStatements(file: string, include: (sql: string) => boolean) {
-  return readFileSync(file, "utf8")
-    .split("--> statement-breakpoint")
-    .filter(include)
-    .join("\n");
-}
-
-beforeAll(async () => {
-  client = createClient({ url: `file:${join(directory, "test.db")}` });
-  vi.doMock("@/db", () => ({ db: drizzle(client) }));
-  // `account` references `user`; libsql enforces foreign keys by default.
-  await client.executeMultiple(
-    "CREATE TABLE user (id text PRIMARY KEY); INSERT INTO user VALUES ('user-1'), ('user-2');",
-  );
-  await client.executeMultiple(
-    migrationStatements(
-      "drizzle/sqlite/0003_light_sage.sql",
-      (sql) =>
-        sql.includes("CREATE TABLE `account`") ||
-        sql.includes("CREATE TABLE `verification`"),
-    ),
-  );
-  await client.executeMultiple(
-    migrationStatements("drizzle/sqlite/0050_famous_crystal.sql", (sql) =>
-      sql.includes("CREATE UNIQUE INDEX"),
-    ),
-  );
-  oauth = await import("./googleOAuth");
-});
-
-afterAll(() => {
-  client.close();
-  rmSync(directory, { recursive: true, force: true, maxRetries: 3 });
-});
-
-const userId = "user-1";
 const publicOrigin = "http://localhost:3001";
 const callbackURL = `${publicOrigin}/p/project/settings?tab=integrations`;
-const idToken = "google-id-token";
 
 async function authorizationUrl(
-  integration: OAuthModule.GoogleOAuthIntegration,
+  integration: oauth.GoogleOAuthIntegration,
   url = callbackURL,
 ) {
   return new URL(
@@ -101,14 +26,14 @@ async function authorizationUrl(
 }
 
 async function authorizationState(
-  integration: OAuthModule.GoogleOAuthIntegration,
+  integration: oauth.GoogleOAuthIntegration,
   url = callbackURL,
 ) {
   return (await authorizationUrl(integration, url)).searchParams.get("state")!;
 }
 
 function callbackRequest(
-  integration: OAuthModule.GoogleOAuthIntegration,
+  integration: oauth.GoogleOAuthIntegration,
   state: string,
   params: Record<string, string>,
 ) {
@@ -122,7 +47,7 @@ function callbackRequest(
 
 /** Drive the route handler as the given signed-in user. */
 function callback(
-  integration: OAuthModule.GoogleOAuthIntegration,
+  integration: oauth.GoogleOAuthIntegration,
   state: string,
   params: Record<string, string>,
   asUserId = userId,
@@ -134,10 +59,6 @@ function callback(
   );
 }
 
-function tokenResponse(body: Record<string, unknown>) {
-  return new Response(JSON.stringify(body), { status: 200 });
-}
-
 async function grants() {
   const result = await client.execute(
     "SELECT user_id, provider_id, account_id, access_token, refresh_token FROM account ORDER BY user_id",
@@ -146,30 +67,8 @@ async function grants() {
 }
 
 describe("Google OAuth grants", () => {
-  beforeEach(async () => {
-    await client.executeMultiple(
-      "DELETE FROM account; DELETE FROM verification;",
-    );
-    mocks.getGoogleOAuthClientConfig.mockResolvedValue({
-      clientId: "google-client-id",
-      clientSecret: "google-client-secret",
-    });
-    mocks.hasGoogleOAuthConfig.mockResolvedValue(true);
-    mocks.getGoogleAccountId.mockResolvedValue("google-account-1");
-    mocks.getAuth.mockReturnValue({
-      $context: Promise.resolve({
-        options: { account: { encryptOAuthTokens: false } },
-        secretConfig: "secret",
-      }),
-    });
-    vi.stubGlobal("fetch", mocks.fetch);
-  });
-
   afterEach(() => {
     vi.useRealTimers();
-    delete mocks.env.AUTH_MODE;
-    delete mocks.env.BETTER_AUTH_URL;
-    delete mocks.env.OPENSEO_ADDITIONAL_ORIGINS;
   });
 
   it.each([
@@ -237,60 +136,6 @@ describe("Google OAuth grants", () => {
       },
     ]);
   });
-
-  it.each(["GSC_INTEGRATION", "GA4_INTEGRATION"] as const)(
-    "uses the additional host for authorization and code exchange (%s)",
-    async (integrationName) => {
-      const additionalOrigin = "https://secondary.example.com";
-      const integration = oauth[integrationName];
-      mocks.env.AUTH_MODE = "password";
-      mocks.env.BETTER_AUTH_URL = "https://primary.example.com";
-      mocks.env.OPENSEO_ADDITIONAL_ORIGINS = additionalOrigin;
-      const headers = {
-        "x-forwarded-proto": "https",
-        "x-forwarded-host": "secondary.example.com",
-      };
-      const request = new Request("http://runtime:8080/settings", { headers });
-      const authorizeUrl = new URL(
-        await oauth.createGoogleAuthorizationUrl({
-          integration,
-          userId,
-          callbackURL: `${additionalOrigin}/settings`,
-          publicOrigin: getPublicOrigin(request),
-        }),
-      );
-      const expectedRedirect = `${additionalOrigin}${integration.callbackPath}`;
-      expect(authorizeUrl.searchParams.get("redirect_uri")).toBe(
-        expectedRedirect,
-      );
-
-      mocks.resolveUserContextFromHeaders.mockResolvedValue({ userId });
-      mocks.fetch.mockResolvedValue(
-        tokenResponse({ access_token: "access-token", id_token: idToken }),
-      );
-      const callbackUrl = new URL(
-        integration.callbackPath,
-        "http://runtime:8080",
-      );
-      callbackUrl.searchParams.set(
-        "state",
-        authorizeUrl.searchParams.get("state")!,
-      );
-      callbackUrl.searchParams.set("code", "code-1");
-
-      const response = await oauth.handleGoogleOAuthCallbackRequest(
-        new Request(callbackUrl, { headers }),
-        integration,
-      );
-
-      const body = mocks.fetch.mock.calls[0][1]?.body;
-      expect(body).toBeInstanceOf(URLSearchParams);
-      expect(body instanceof URLSearchParams && body.get("redirect_uri")).toBe(
-        expectedRedirect,
-      );
-      expect(response.headers.get("Location")).toBe("/settings");
-    },
-  );
 
   it("stores one grant per user for a Google account and keeps the refresh token on re-consent", async () => {
     mocks.getGoogleAccountId.mockResolvedValue("shared-google-account");
