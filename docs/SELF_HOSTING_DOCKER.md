@@ -87,7 +87,15 @@ Only Nginx is published, and only on the host's loopback address; storage, the c
 
 Keep the primary address in `BETTER_AUTH_URL`. Set `OPENSEO_ADDITIONAL_ORIGINS=https://seo.dutchbase.nl` to allow a second address, or separate several origins with commas. Use HTTPS for network addresses. HTTP is allowed for local loopback addresses. Enter each scheme and host with its port if needed. Paths, queries, fragments and wildcards are invalid.
 
-Route each host to the same `web` service. When the reverse proxy terminates TLS, preserve the original `Host` and set `X-Forwarded-Proto: https`. Apply the setting with `docker compose up -d --force-recreate init web crawl-gateway`.
+Route each host to the private `web` service through your public reverse proxy. Preserve the original `Host`, including its port, and overwrite any incoming `X-Forwarded-Proto` with the scheme the proxy received. For an Nginx reverse proxy, use `proxy_set_header Host $http_host;` and `proxy_set_header X-Forwarded-Proto $scheme;`. Keep the `web` port off the public network so browsers reach it through the proxy.
+
+If your image predates multiple-origin support, follow [Updates](#updates) to load an image that includes the Nginx configuration. After changing the origins, run:
+
+```sh
+docker compose up -d --force-recreate init web crawl-gateway
+```
+
+`init` writes the Nginx configuration from the image. Compose recreates the `web` container, which starts Nginx with that configuration.
 
 In the Google OAuth client, register the complete redirect URI for each origin and integration you use. For example, add `https://seo.dutchbase.nl/api/gsc/oauth/callback` for Search Console and `https://seo.dutchbase.nl/api/ga4/oauth/callback` for Analytics alongside the primary host's existing redirect URIs.
 

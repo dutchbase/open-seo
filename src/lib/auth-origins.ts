@@ -3,18 +3,23 @@ const LOOPBACK_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
 export function parseAdditionalOrigins(value?: string) {
   const entries = value?.split(",").map((entry) => entry.trim()) ?? [];
   return entries.filter(Boolean).map((entry) => {
-    const url = URL.parse(entry);
     // Check the raw input too: URL parsing can normalize paths and credentials away.
-    if (
-      !url ||
-      !/^https?:\/\/[^/?#@\\\s%*]+\/?$/i.test(entry) ||
-      (url.protocol === "http:" && !LOOPBACK_HOSTS.includes(url.hostname))
-    ) {
-      throw new Error(
-        "OPENSEO_ADDITIONAL_ORIGINS must contain comma-separated HTTPS origins or HTTP loopback origins",
-      );
+    try {
+      if (/^https?:\/\/[^/?#@\\\s%*]+\/?$/i.test(entry)) {
+        const url = new URL(entry);
+        if (
+          url.protocol === "https:" ||
+          LOOPBACK_HOSTS.includes(url.hostname)
+        ) {
+          return url.origin;
+        }
+      }
+    } catch {
+      // Report malformed URLs with the same configuration error.
     }
-    return url.origin;
+    throw new Error(
+      "OPENSEO_ADDITIONAL_ORIGINS must contain comma-separated HTTPS origins or HTTP loopback origins",
+    );
   });
 }
 
