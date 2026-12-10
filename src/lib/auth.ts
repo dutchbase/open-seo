@@ -278,12 +278,11 @@ function createAuth() {
           },
         },
     socialProviders: getSocialProviders(),
-    // Where Google and ChatGPT sign-in failures land (canceled consent screen,
-    // replayed callback URLs). Without this the default /api/auth/error page 302s to
-    // `/?error=...` and the dashboard silently discards the code. Self-hosted
-    // never serves social sign-in, so the placeholder baseUrl there is
-    // harmless.
-    onAPIError: { errorURL: `${baseUrl}/auth-error` },
+    // Send failures to the page that displays the error code. A relative URL
+    // keeps standalone users on the configured host they opened.
+    onAPIError: {
+      errorURL: standalone ? "/auth-error" : `${baseUrl}/auth-error`,
+    },
     trustedOrigins: getTrustedOrigins(baseUrl, env.OPENSEO_ADDITIONAL_ORIGINS),
     database,
     plugins: [

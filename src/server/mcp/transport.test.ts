@@ -146,6 +146,39 @@ describe("handleSelfHostedOpenSeoMcpRequest", () => {
     });
   });
 
+  afterEach(() => {
+    delete env.AUTH_MODE;
+    delete env.BETTER_AUTH_URL;
+    delete env.OPENSEO_ADDITIONAL_ORIGINS;
+    delete env.OPENSEO_OPERATOR_SECRET;
+  });
+
+  it.each([
+    ["https://secondary.example.com", 200],
+    ["https://secondary.example.com:8443", 403],
+  ])(
+    "checks the standalone no-auth browser origin %s",
+    async (origin, status) => {
+      env.AUTH_MODE = "local_noauth";
+      env.BETTER_AUTH_URL = "https://open-seo.test";
+      env.OPENSEO_ADDITIONAL_ORIGINS = "https://secondary.example.com";
+      env.OPENSEO_OPERATOR_SECRET = "s".repeat(32);
+      const request = new Request(
+        "https://secondary.example.com/mcp",
+        createMcpRequest({ Origin: origin }),
+      );
+
+      const response = await handleSelfHostedOpenSeoMcpRequest(
+        request,
+        "local_noauth",
+        {},
+        ctx,
+      );
+
+      expect(response.status).toBe(status);
+    },
+  );
+
   it.each([
     [
       "local_noauth" as const,

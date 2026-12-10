@@ -29,6 +29,8 @@ describe("getPublicOrigin", () => {
   it.each([
     ["seo.example.com", "https://seo.example.com"],
     ["secondary.example.com", "https://secondary.example.com"],
+    ["secondary.example.com:443", "https://secondary.example.com"],
+    ["secondary.example.com:8443", "https://seo.example.com"],
     ["unknown.example.com", "https://seo.example.com"],
   ])("selects the public origin for forwarded host %s", (host, expected) => {
     env.AUTH_MODE = "password";

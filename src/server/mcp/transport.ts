@@ -26,6 +26,7 @@ import { supportsMcpApps } from "@/server/mcp/ui-capabilities";
 import { AuthRepository } from "@/server/auth/repositories/AuthRepository";
 import { GuestAccountRepository } from "@/server/auth/repositories/GuestAccountRepository";
 import { describeError } from "@/server/lib/errors";
+import { hasOperatorSecret } from "@/server/standalone/operator-auth";
 
 // Mirrors the agents SDK's DEFAULT_CORS_OPTIONS so legacy responses carry the
 // same CORS surface as the modern handler's.
@@ -124,12 +125,9 @@ async function handleLegacyJsonRequest(
   }
 }
 
-// Hosted applies exact-origin validation before passing the corresponding
-// hostname allowlist to the SDK as defense in depth. Self-hosted leaves the
-// option unset so the handler's localhost-class default applies — an allowlist
-// derived from the request's own Host would accept a DNS-rebinding page
-// trivially. Non-browser MCP clients send no Origin and are unaffected either
-// way.
+// Account-based modes and standalone no-auth with additional origins check
+// the exact origin before passing its hostname to the SDK. Other delegated
+// modes keep the SDK's defaults, since their request Host is not allowlisted.
 function createRequestHandler(
   props: McpProps,
   supportsApps: boolean,
@@ -274,6 +272,17 @@ export async function handleSelfHostedOpenSeoMcpRequest(
     return new Response(null, { headers: MCP_CORS_HEADERS });
   }
 
+  const baseUrl = getPublicOrigin(request);
+  const hasStandaloneOrigins =
+    authMode === "local_noauth" &&
+    hasOperatorSecret() &&
+    runtimeEnv.BETTER_AUTH_URL?.trim() &&
+    runtimeEnv.OPENSEO_ADDITIONAL_ORIGINS?.trim();
+  const origin = request.headers.get("Origin");
+  if (hasStandaloneOrigins && origin && origin !== baseUrl) {
+    return withMcpCors(new Response("Invalid Origin", { status: 403 }));
+  }
+
   const identity =
     authMode === "local_noauth"
       ? await resolveLocalNoAuthContext()
@@ -282,13 +291,13 @@ export async function handleSelfHostedOpenSeoMcpRequest(
     userId: identity.userId,
     userEmail: identity.userEmail,
     organizationId: identity.organizationId,
-    baseUrl: getPublicOrigin(request),
+    baseUrl,
     userAgent: request.headers.get("user-agent") ?? undefined,
   });
 
-  return createRequestHandler(props, await supportsMcpApps(request))(
-    request,
-    env,
-    ctx,
-  );
+  return createRequestHandler(
+    props,
+    await supportsMcpApps(request),
+    hasStandaloneOrigins ? [new URL(baseUrl).hostname] : undefined,
+  )(request, env, ctx);
 }
