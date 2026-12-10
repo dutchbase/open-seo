@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/app-name";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { cn } from "cn";
@@ -37,7 +38,7 @@ function AuthErrorPage() {
         }
       >
         <Link to="/" className={cn(btnClass("secondary", "lg"), "w-full")}>
-          Back to Dutchbase SEO
+          Back to {APP_NAME}
         </Link>
       </AuthPageCard>
     </AuthPageShell>

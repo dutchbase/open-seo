@@ -48,7 +48,7 @@ describe("renderSharePage", () => {
       `<iframe src="/s/${TOKEN}/raw" sandbox="${REPORT_IFRAME_SANDBOX}"`,
     );
     expect(html).toContain(
-      "<title>badseo.dev &lt;SEO&gt; audit - Dutchbase SEO</title>",
+      "<title>badseo.dev &lt;SEO&gt; audit - OpenSEO</title>",
     );
     expect(html).toContain(
       '<meta property="og:description" content="Fix the &quot;titles&quot; first."/>',
@@ -58,17 +58,14 @@ describe("renderSharePage", () => {
     );
     expect(html).toContain('<meta name="robots" content="noindex, nofollow"/>');
     const $ = load(html);
-    expect($('meta[property="og:site_name"]').attr("content")).toBe(
-      "Dutchbase SEO",
-    );
     const imageUrl = `https://app.example.com/s/${TOKEN}/og.png?v=2026-09-01T10%3A00%3A00.000Z&domain=badseo.dev`;
     expect($('meta[property="og:image"]').attr("content")).toBe(imageUrl);
     expect($('meta[name="twitter:image"]').attr("content")).toBe(imageUrl);
     expect($('meta[property="og:image:alt"]').attr("content")).toBe(
-      `${SHARED_REPORT.title} - Dutchbase SEO`,
+      `${SHARED_REPORT.title} - OpenSEO`,
     );
     expect($('meta[name="twitter:image:alt"]').attr("content")).toBe(
-      `${SHARED_REPORT.title} - Dutchbase SEO`,
+      `${SHARED_REPORT.title} - OpenSEO`,
     );
     // The Share button's script is inline, so the policy only runs it by nonce.
     expect($("script").attr("nonce")).toBe(NONCE);

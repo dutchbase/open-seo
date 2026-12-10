@@ -288,7 +288,7 @@ function SubscribePage() {
         <div className="o-plan-head">
           <img
             src="/transparent-logo.png"
-            alt="Dutchbase SEO"
+            alt="OpenSEO"
             className="o-auth-logo"
           />
           <h1>
@@ -297,8 +297,8 @@ function SubscribePage() {
               : isUpgradeFlow
                 ? "Upgrade your plan"
                 : firstName
-                  ? `Welcome to Dutchbase SEO, ${firstName}!`
-                  : "Welcome to Dutchbase SEO!"}
+                  ? `Welcome to OpenSEO, ${firstName}!`
+                  : "Welcome to OpenSEO!"}
           </h1>
           <p>
             SEO on your terms. All your SEO tools in one place at a fair price.

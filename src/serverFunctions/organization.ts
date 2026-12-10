@@ -4,7 +4,7 @@ import { APIError } from "better-auth/api";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { getAuth, getHostedBaseUrl } from "@/lib/auth";
-import { isEveryAppAuthMode, isHostedAuthMode } from "@/lib/auth-mode";
+import { getAuthMode, isEveryAppAuthMode } from "@/lib/auth-mode";
 import { hasOrgPermission } from "@/lib/org-permissions";
 import { consumeInvitationSendBudget } from "@/server/auth/invitation-send-limit";
 import { requireOrgPermission } from "@/server/auth/org-gate";
@@ -250,12 +250,13 @@ export const sendTeamInvitation = createServerFn({ method: "POST" })
       memberships.find(
         (membership) => membership.organizationId === context.organizationId,
       )?.organizationName ?? "Organization";
-    const hosted = isHostedAuthMode(env.AUTH_MODE);
-    const origin = hosted ? getHostedBaseUrl() : getPublicOrigin(getRequest());
+    const mode = getAuthMode(env.AUTH_MODE);
+    const origin =
+      mode === "password" ? getPublicOrigin(getRequest()) : getHostedBaseUrl();
     const inviteUrl = `${origin}/accept-invitation/${invitation.id}`;
 
     // Password mode has no email transport: the inviter passes the link on.
-    if (!hosted) {
+    if (mode !== "hosted") {
       return { invitationId: invitation.id, inviteUrl };
     }
 

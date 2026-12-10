@@ -41,7 +41,7 @@ it.each(["GSC_INTEGRATION", "GA4_INTEGRATION"] as const)(
     );
 
     mocks.resolveUserContextFromHeaders.mockResolvedValue({ userId });
-    mocks.fetch.mockResolvedValue(
+    mocks.fetch.mockResolvedValueOnce(
       tokenResponse({ access_token: "access-token", id_token: idToken }),
     );
     const callbackUrl = new URL(
@@ -59,7 +59,8 @@ it.each(["GSC_INTEGRATION", "GA4_INTEGRATION"] as const)(
       integration,
     );
 
-    const body = mocks.fetch.mock.calls[0][1]?.body;
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+    const body = mocks.fetch.mock.lastCall?.[1]?.body;
     expect(body).toBeInstanceOf(URLSearchParams);
     expect(body instanceof URLSearchParams && body.get("redirect_uri")).toBe(
       expectedRedirect,

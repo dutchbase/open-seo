@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/app-name";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { CheckIcon, UserIcon } from "@phosphor-icons/react";
@@ -134,7 +135,7 @@ function ConsentRequest({
         setError("Authorization response did not include a redirect URL.");
       }
     } catch {
-      setError("We couldn't reach Dutchbase SEO. Please try again.");
+      setError(`We couldn't reach ${APP_NAME}. Please try again.`);
     }
     setPendingAction(null);
   }
@@ -142,7 +143,7 @@ function ConsentRequest({
   return (
     <Panel as="div" className="o-auth-consent">
       <AuthPageCard
-        title={`Allow ${request.clientName ?? "this app"} to access your Dutchbase SEO account?`}
+        title={`Allow ${request.clientName ?? "this app"} to access your ${APP_NAME} account?`}
       >
         <div className="flex items-center gap-3">
           <div className="o-auth-avatar">

@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/app-name";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { Btn } from "@/client/components/optic";
@@ -198,7 +199,7 @@ export function AuthPageCard({
       <div className="o-auth-head">
         <img
           src="/transparent-logo.png"
-          alt="Dutchbase SEO"
+          alt={APP_NAME}
           className="o-auth-logo"
         />
         <h1 className="o-auth-title">{title}</h1>

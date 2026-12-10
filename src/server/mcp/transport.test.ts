@@ -155,6 +155,7 @@ describe("handleSelfHostedOpenSeoMcpRequest", () => {
 
   it.each([
     ["https://secondary.example.com", 200],
+    ["chrome-extension://pghallcbnfabbgfijhbcldaapmgidnaa", 200],
     ["https://secondary.example.com:8443", 403],
   ])(
     "checks the standalone no-auth browser origin %s",

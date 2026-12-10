@@ -110,7 +110,7 @@ export function SiteHeader({ githubStarCount }: { githubStarCount: string }) {
             to="/"
             className="text-xl font-medium tracking-[-0.06em] hover:opacity-80 transition-opacity"
           >
-            Dutchbase SEO
+            OpenSEO
           </Link>
 
           <div className="hidden items-center gap-7 md:flex">

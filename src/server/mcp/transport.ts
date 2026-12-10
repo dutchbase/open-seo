@@ -279,7 +279,12 @@ export async function handleSelfHostedOpenSeoMcpRequest(
     runtimeEnv.BETTER_AUTH_URL?.trim() &&
     runtimeEnv.OPENSEO_ADDITIONAL_ORIGINS?.trim();
   const origin = request.headers.get("Origin");
-  if (hasStandaloneOrigins && origin && origin !== baseUrl) {
+  if (
+    hasStandaloneOrigins &&
+    origin &&
+    origin !== baseUrl &&
+    origin !== SURFMIND_CHROME_EXTENSION_ORIGIN
+  ) {
     return withMcpCors(new Response("Invalid Origin", { status: 403 }));
   }
 
@@ -298,6 +303,8 @@ export async function handleSelfHostedOpenSeoMcpRequest(
   return createRequestHandler(
     props,
     await supportsMcpApps(request),
-    hasStandaloneOrigins ? [new URL(baseUrl).hostname] : undefined,
+    hasStandaloneOrigins
+      ? [new URL(baseUrl).hostname, SURFMIND_CHROME_EXTENSION_HOSTNAME]
+      : undefined,
   )(request, env, ctx);
 }

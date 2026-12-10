@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/app-name";
 import type { ReactNode } from "react";
 import { cn } from "cn";
 import { Spinner } from "@/client/components/optic";
@@ -48,7 +49,7 @@ export function StatusScreen({
         {logo ? (
           <img
             src="/transparent-logo.png"
-            alt="Dutchbase SEO"
+            alt={APP_NAME}
             className="size-10 rounded-lg"
           />
         ) : null}

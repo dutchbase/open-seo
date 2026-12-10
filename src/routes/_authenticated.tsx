@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/app-name";
 import {
   Link,
   Outlet,
@@ -34,7 +35,7 @@ function AuthenticatedShellLayout() {
           helperText="This page isn't available right now."
         >
           <Link to="/" className={cn(btnClass("secondary", "lg"), "w-full")}>
-            Back to Dutchbase SEO
+            Back to {APP_NAME}
           </Link>
         </AuthPageCard>
       </AuthPageShell>
