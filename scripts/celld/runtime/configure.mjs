@@ -46,6 +46,15 @@ if (
 )
   throw new Error("BETTER_AUTH_URL must be an origin");
 await cp("/opt/openseo", `${root}/app`, { recursive: true });
+const appName = process.env.OPENSEO_APP_NAME?.trim();
+const shortName = process.env.OPENSEO_APP_SHORT_NAME?.trim();
+if (appName || shortName) {
+  const manifestPath = `${root}/app/public/site.webmanifest`;
+  const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+  if (appName) manifest.name = appName;
+  if (shortName) manifest.short_name = shortName;
+  await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+}
 const config = JSON.parse(await readFile(`${root}/app/wrangler.json`, "utf8"));
 const allowed = [
   "OPENSEO_ADDITIONAL_ORIGINS",
@@ -69,6 +78,7 @@ config.vars = {
   OPENSEO_TELEMETRY_DISABLED: "true",
   DO_NOT_TRACK: "1",
 };
+if (appName) config.vars.OPENSEO_APP_NAME = appName;
 for (const key of allowed)
   if (process.env[key]) config.vars[key] = process.env[key];
 await writeFile(`${root}/app/wrangler.json`, JSON.stringify(config), {

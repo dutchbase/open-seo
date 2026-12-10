@@ -12,6 +12,7 @@ import { SamSessionRepository } from "@/server/features/sam/SamSessionRepository
 import { runScheduledRankChecks } from "@/server/features/rank-tracking/services/scheduledRankChecks";
 import { reconcileStaleAudits } from "@/server/features/audit/services/auditReconciler";
 import { sendFirstAuditEmails } from "@/server/features/audit/services/firstAuditEmails";
+import { setRuntimeAppName } from "@/lib/app-name";
 import {
   getAuthMode,
   isHostedAuthMode,
@@ -207,6 +208,7 @@ async function handleAppRequest(
 ): Promise<Response> {
   const authMode = getAuthMode(env.AUTH_MODE);
   setRuntimeAuthMode(env.AUTH_MODE);
+  setRuntimeAppName(env.OPENSEO_APP_NAME);
   const publicRequest = requestWithPublicOrigin(request);
   const pathname = new URL(publicRequest.url).pathname;
   ctx.waitUntil(maybeSendSelfHostHeartbeat(pathname));

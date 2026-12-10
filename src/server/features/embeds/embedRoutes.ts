@@ -8,6 +8,7 @@ import { getPublicOrigin } from "@/server/mcp/public-origin";
 import { getRankTrackerTool } from "@/server/mcp/tools/get-rank-tracker";
 import { getSearchConsolePerformanceTool } from "@/server/mcp/tools/search-console-tools";
 import { toolErrorMessage } from "@/server/mcp/tool-error-message";
+import { renderWidgetHtml } from "@/server/mcp/widget-resource";
 import {
   EMBED_PAGE_ELEMENT_ID,
   type EmbedPage,
@@ -77,14 +78,15 @@ export async function renderEmbedPage(
     !(await EmbedService.resolveToken(token, getPublicOrigin(request)))
   )
     return deadLink();
-  const { default: html } = await import("virtual:openseo-mcp-widget");
   const nonce = crypto.randomUUID();
+  const html = await renderWidgetHtml(nonce);
   const page: EmbedPage = { token, widgets };
   // JSON in a data block: `<` is escaped so no value can close the tag.
   const config = `<script type="application/json" id="${EMBED_PAGE_ELEMENT_ID}">${JSON.stringify(page).replaceAll("<", "\\u003c")}</script>`;
-  const body = html
-    .replace("<script>", `<script nonce="${nonce}">`)
-    .replace('<div id="root"></div>', `${config}<div id="root"></div>`);
+  const body = html.replace(
+    '<div id="root"></div>',
+    `${config}<div id="root"></div>`,
+  );
   return new Response(body, {
     headers: {
       ...PUBLIC_HEADERS,

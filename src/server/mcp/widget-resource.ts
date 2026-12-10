@@ -1,5 +1,15 @@
 import type { McpServer } from "@modelcontextprotocol/server";
+import { runtimeAppNameScript } from "@/lib/app-name";
 import { MCP_WIDGET_URI } from "@/shared/mcp-contracts";
+
+export async function renderWidgetHtml(nonce?: string) {
+  const { default: html } = await import("virtual:openseo-mcp-widget");
+  const scriptTag = nonce ? `<script nonce="${nonce}">` : "<script>";
+  return html.replace(
+    "<script>",
+    () => `${scriptTag}${runtimeAppNameScript()}`,
+  );
+}
 
 export function registerWidgetResource(server: McpServer) {
   const meta = {
@@ -15,13 +25,12 @@ export function registerWidgetResource(server: McpServer) {
     MCP_WIDGET_URI,
     { mimeType: "text/html;profile=mcp-app", _meta: meta },
     async () => {
-      const { default: html } = await import("virtual:openseo-mcp-widget");
       return {
         contents: [
           {
             uri: MCP_WIDGET_URI,
             mimeType: "text/html;profile=mcp-app",
-            text: html,
+            text: await renderWidgetHtml(),
             _meta: meta,
           },
         ],
