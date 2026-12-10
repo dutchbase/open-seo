@@ -29,6 +29,12 @@ Wait for `OpenSEO initialized and ready.`, open <http://localhost:3001> and crea
 
 `deploy/standalone/compose.yaml` reads no other files from the repository, so you can paste it into a platform that runs Compose files, with the variables from `deploy/standalone/.env.example`. Point the platform's domain at the `web` service on port 80 and set `BETTER_AUTH_URL` to that `https://` address. The `init` service exits after each start by design.
 
+### App name
+
+Set `OPENSEO_APP_NAME` for the name shown in the app and browser tabs. Set `OPENSEO_APP_SHORT_NAME` for the shorter label on a home screen. Each defaults to `OpenSEO` when left blank.
+
+Set the names in `deploy/standalone/.env` or in your Compose platform. Apply changes to an existing installation with `docker compose up -d --force-recreate init web crawl-gateway`.
+
 ## Accounts
 
 Invite teammates from Team settings. The app copies an invitation link; the invited address creates its own account from that link and joins your workspace. There is no email delivery, so send the link yourself.
@@ -85,7 +91,7 @@ Only Nginx is published, and only on the host's loopback address; storage, the c
 
 ### Serve the same installation on multiple origins
 
-Keep the primary address in `BETTER_AUTH_URL`. Set `OPENSEO_ADDITIONAL_ORIGINS=https://seo.dutchbase.nl` to allow a second address, or separate several origins with commas. Use HTTPS for network addresses. HTTP is allowed for local loopback addresses. Enter each scheme and host with its port if needed. Paths, queries, fragments and wildcards are invalid.
+Keep the primary address in `BETTER_AUTH_URL`. Set `OPENSEO_ADDITIONAL_ORIGINS=https://seo-alt.example.com` to allow a second address, or separate several origins with commas. Use HTTPS for network addresses. HTTP is allowed for local loopback addresses. Enter each scheme and host with its port if needed. Paths, queries, fragments and wildcards are invalid.
 
 Route each host to the private `web` service through your public reverse proxy. Preserve the original `Host`, including its port, and overwrite any incoming `X-Forwarded-Proto` with the scheme the proxy received. For an Nginx reverse proxy, use `proxy_set_header Host $http_host;` and `proxy_set_header X-Forwarded-Proto $scheme;`. Keep the `web` port off the public network so browsers reach it through the proxy.
 
@@ -97,7 +103,7 @@ docker compose up -d --force-recreate init web crawl-gateway
 
 `init` writes the Nginx configuration from the image. Compose recreates the `web` container, which starts Nginx with that configuration.
 
-In the Google OAuth client, register the complete redirect URI for each origin and integration you use. For example, add `https://seo.dutchbase.nl/api/gsc/oauth/callback` for Search Console and `https://seo.dutchbase.nl/api/ga4/oauth/callback` for Analytics alongside the primary host's existing redirect URIs.
+In the Google OAuth client, register the complete redirect URI for each origin and integration you use. For example, add `https://seo-alt.example.com/api/gsc/oauth/callback` for Search Console and `https://seo-alt.example.com/api/ga4/oauth/callback` for Analytics alongside the primary host's existing redirect URIs.
 
 For OAuth-based MCP connections, use the primary address in `BETTER_AUTH_URL`. API-key clients can use any configured address.
 

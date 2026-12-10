@@ -16,7 +16,7 @@ import { DefaultCatchBoundary } from "@/client/components/DefaultCatchBoundary";
 import { captureGoogleLinkError } from "@/client/features/integrations/googleLinkError";
 import { ExportToSheetsModal } from "@/client/components/table/ExportToSheetsModal";
 import { themePreferenceInitScript } from "@/client/lib/theme";
-import { APP_NAME } from "@/lib/app-name";
+import { APP_NAME, runtimeAppNameScript } from "@/lib/app-name";
 import { runtimeAuthModeScript } from "@/lib/auth-mode";
 import { NotFound } from "@/client/components/NotFound";
 import { PrivacyBootstrap } from "@/client/components/PrivacyChoices";
@@ -35,7 +35,7 @@ captureGoogleLinkError();
 // try. Zod reads this global when it loads, which is before any app module
 // could call `z.config`.
 //
-// The three inline scripts below go through ScriptOnce, which gives each the
+// The inline scripts below go through ScriptOnce, which gives each the
 // response's Content-Security-Policy nonce (router.tsx).
 const zodJitlessScript = "globalThis.__zod_globalConfig={jitless:true}";
 
@@ -117,6 +117,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       <head>
         <ScriptOnce>{themePreferenceInitScript}</ScriptOnce>
         <ScriptOnce>{runtimeAuthModeScript()}</ScriptOnce>
+        <ScriptOnce>{runtimeAppNameScript()}</ScriptOnce>
         <ScriptOnce>{zodJitlessScript}</ScriptOnce>
         <HeadContent />
       </head>
