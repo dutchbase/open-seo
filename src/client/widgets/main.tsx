@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/app-name";
 import { createRoot } from "react-dom/client";
 import { IconContext } from "@phosphor-icons/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -92,14 +93,14 @@ function McpWidget() {
   return (
     <main className="space-y-4 p-4">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-        <span className="font-medium">OpenSEO</span>
+        <span className="font-medium">{APP_NAME}</span>
         {appUrl && (
           <Button
             variant="ghost"
             disabled={!host.isConnected || host.busy}
             onClick={() => host.open(appUrl)}
           >
-            Open in OpenSEO
+            Open in {APP_NAME}
             <ArrowSquareOutIcon />
           </Button>
         )}
@@ -129,7 +130,7 @@ function EmbedWidgets({ page }: { page: EmbedPage }) {
   return (
     <main className="space-y-8 p-4">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-        <span className="font-medium">OpenSEO</span>
+        <span className="font-medium">{APP_NAME}</span>
         <Button variant="ghost" onClick={() => window.location.reload()}>
           <ArrowClockwiseIcon />
           Refresh

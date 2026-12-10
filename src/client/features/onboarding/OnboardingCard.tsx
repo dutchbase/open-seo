@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/app-name";
 import type { ReactNode } from "react";
 import { Panel } from "@/client/components/optic";
 import {
@@ -23,7 +24,7 @@ export function OnboardingCard({
     <div className="w-full max-w-xl py-8">
       <div className="o-ob-brand">
         <img src="/transparent-logo.png" alt="" />
-        OpenSEO
+        {APP_NAME}
       </div>
       <Panel as="main" className="o-ob-card">
         <nav className="o-ob-steps" aria-label="Onboarding steps">

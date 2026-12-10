@@ -21,6 +21,7 @@ import { getAuthMode, isHostedAuthMode, usesBetterAuth } from "@/lib/auth-mode";
 import { createApiKeyPlugin } from "@/lib/auth-api-key";
 import { getActiveOrganizationId } from "@/lib/auth-session";
 import { createBaseAuthConfig } from "@/lib/auth-config";
+import { getTrustedOrigins } from "@/lib/auth-origins";
 import {
   getHostedTurnstileSecretKey,
   hasHostedTurnstileConfig,
@@ -277,13 +278,12 @@ function createAuth() {
           },
         },
     socialProviders: getSocialProviders(),
-    // Where Google and ChatGPT sign-in failures land (canceled consent screen,
-    // replayed callback URLs). Without this the default /api/auth/error page 302s to
-    // `/?error=...` and the dashboard silently discards the code. Self-hosted
-    // never serves social sign-in, so the placeholder baseUrl there is
-    // harmless.
-    onAPIError: { errorURL: `${baseUrl}/auth-error` },
-    trustedOrigins: getTrustedOrigins(baseUrl),
+    // Send failures to the page that displays the error code. A relative URL
+    // keeps standalone users on the configured host they opened.
+    onAPIError: {
+      errorURL: standalone ? "/auth-error" : `${baseUrl}/auth-error`,
+    },
+    trustedOrigins: getTrustedOrigins(baseUrl, env.OPENSEO_ADDITIONAL_ORIGINS),
     database,
     plugins: [
       ...baseAuthConfig.plugins,
@@ -507,21 +507,6 @@ async function syncHostedSignupContact(user: {
       error,
     });
   }
-}
-
-function getTrustedOrigins(baseUrl: string) {
-  const trustedOrigins = [baseUrl];
-
-  if (process.env.NODE_ENV !== "production") {
-    trustedOrigins.push(
-      "http://open-seo.localhost:1355",
-      "http://*.open-seo.localhost:1355",
-      "https://open-seo.localhost:1355",
-      "https://*.open-seo.localhost:1355",
-    );
-  }
-
-  return trustedOrigins;
 }
 
 export function getHostedBaseUrl() {

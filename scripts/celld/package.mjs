@@ -21,6 +21,11 @@ await cp("dist/client", `${destination}/public`, {
       path.split("/").at(-1),
     ),
 });
+const manifestPath = `${destination}/public/site.webmanifest`;
+const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+manifest.name = "Dutchbase SEO";
+manifest.short_name = manifest.name;
+await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 await cp("drizzle/sqlite", `${destination}/drizzle`, { recursive: true });
 const config = JSON.parse(await readFile("wrangler.standalone.json", "utf8"));
 config.main = "index.js";

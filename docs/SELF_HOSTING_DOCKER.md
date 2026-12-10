@@ -83,6 +83,24 @@ Set `BETTER_AUTH_URL=https://seo.example.com` before the first start, or run `do
 
 Only Nginx is published, and only on the host's loopback address; storage, the crawl gateway and the runtime stay private. Crawls reach public addresses on ports 80 and 443 only; crawling private sites is intentionally unsupported.
 
+### Serve the same installation on multiple origins
+
+Keep the primary address in `BETTER_AUTH_URL`. Set `OPENSEO_ADDITIONAL_ORIGINS=https://seo.dutchbase.nl` to allow a second address, or separate several origins with commas. Use HTTPS for network addresses. HTTP is allowed for local loopback addresses. Enter each scheme and host with its port if needed. Paths, queries, fragments and wildcards are invalid.
+
+Route each host to the private `web` service through your public reverse proxy. Preserve the original `Host`, including its port, and overwrite any incoming `X-Forwarded-Proto` with the scheme the proxy received. For an Nginx reverse proxy, use `proxy_set_header Host $http_host;` and `proxy_set_header X-Forwarded-Proto $scheme;`. Keep the `web` port off the public network so browsers reach it through the proxy.
+
+If your image predates multiple-origin support, follow [Updates](#updates) to load an image that includes the Nginx configuration. After changing the origins, run:
+
+```sh
+docker compose up -d --force-recreate init web crawl-gateway
+```
+
+`init` writes the Nginx configuration from the image. Compose recreates the `web` container, which starts Nginx with that configuration.
+
+In the Google OAuth client, register the complete redirect URI for each origin and integration you use. For example, add `https://seo.dutchbase.nl/api/gsc/oauth/callback` for Search Console and `https://seo.dutchbase.nl/api/ga4/oauth/callback` for Analytics alongside the primary host's existing redirect URIs.
+
+For OAuth-based MCP connections, use the primary address in `BETTER_AUTH_URL`. API-key clients can use any configured address.
+
 ## Updates
 
 Make a backup, then pull the new image and restart:

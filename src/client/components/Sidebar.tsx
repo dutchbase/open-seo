@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/app-name";
 import { Link, useLocation, useMatchRoute } from "@tanstack/react-router";
 import type { LinkOptions } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -154,7 +155,7 @@ export function Sidebar({
           onClick={() => setOpenMobile(false)}
           className="px-1 pb-2 text-base font-semibold text-sidebar-foreground"
         >
-          OpenSEO
+          {APP_NAME}
         </Link>
         <ProjectSwitcher
           activeProjectId={projectId}

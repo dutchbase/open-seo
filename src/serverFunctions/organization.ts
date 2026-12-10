@@ -4,7 +4,7 @@ import { APIError } from "better-auth/api";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { getAuth, getHostedBaseUrl } from "@/lib/auth";
-import { isEveryAppAuthMode, isHostedAuthMode } from "@/lib/auth-mode";
+import { getAuthMode, isEveryAppAuthMode } from "@/lib/auth-mode";
 import { hasOrgPermission } from "@/lib/org-permissions";
 import { consumeInvitationSendBudget } from "@/server/auth/invitation-send-limit";
 import { requireOrgPermission } from "@/server/auth/org-gate";
@@ -20,6 +20,7 @@ import { AuthRepository } from "@/server/auth/repositories/AuthRepository";
 import { sendHostedInvitationEmail } from "@/server/email/loops";
 import { ProjectService } from "@/server/features/projects/services/ProjectService";
 import { AppError } from "@/server/lib/errors";
+import { getPublicOrigin } from "@/server/mcp/public-origin";
 import { requireAuthenticatedContext } from "@/serverFunctions/middleware";
 
 /** Teams, invitations and ownership live on the Every App gateway. */
@@ -249,10 +250,13 @@ export const sendTeamInvitation = createServerFn({ method: "POST" })
       memberships.find(
         (membership) => membership.organizationId === context.organizationId,
       )?.organizationName ?? "Organization";
-    const inviteUrl = `${getHostedBaseUrl()}/accept-invitation/${invitation.id}`;
+    const mode = getAuthMode(env.AUTH_MODE);
+    const origin =
+      mode === "password" ? getPublicOrigin(getRequest()) : getHostedBaseUrl();
+    const inviteUrl = `${origin}/accept-invitation/${invitation.id}`;
 
     // Password mode has no email transport: the inviter passes the link on.
-    if (!isHostedAuthMode(env.AUTH_MODE)) {
+    if (mode !== "hosted") {
       return { invitationId: invitation.id, inviteUrl };
     }
 

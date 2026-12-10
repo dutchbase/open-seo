@@ -139,7 +139,7 @@ export default defineConfig(
           }
         : undefined,
       plugins: [
-        mcpWidgets(),
+        mcpWidgets(standalone ? mode : undefined),
         leanWorkerBundle(),
         showDevtools
           ? devtools({

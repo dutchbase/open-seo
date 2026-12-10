@@ -1,9 +1,10 @@
 import type { CreateMcpHandlerOptions } from "agents/mcp/server";
 import { McpServer } from "@modelcontextprotocol/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createWorkersOAuthMcpProps,
   MCP_AUTH_CONTEXT_PROP,
+  type McpProps,
 } from "@/server/mcp/context";
 import {
   handleAuthenticatedOpenSeoMcpRequest,
@@ -13,7 +14,7 @@ import {
 const selfHostedAuthMocks = vi.hoisted(() => ({
   resolveCloudflareAccessContext: vi.fn(),
   resolveLocalNoAuthContext: vi.fn(),
-  createOpenSeoMcpServer: vi.fn(),
+  createOpenSeoMcpServer: vi.fn<(props: McpProps) => void>(),
   createMcpHandler: vi.fn(),
 }));
 
@@ -21,8 +22,9 @@ const authRepositoryMocks = vi.hoisted(() => ({
   getMembership: vi.fn(),
 }));
 const findClaimingUser = vi.hoisted(() => vi.fn());
+const { env } = vi.hoisted(() => ({ env: {} as Record<string, string> }));
 
-vi.mock("cloudflare:workers", () => ({ env: {} }));
+vi.mock("cloudflare:workers", () => ({ env }));
 vi.mock("@/server/auth/repositories/AuthRepository", () => ({
   AuthRepository: authRepositoryMocks,
 }));
@@ -44,7 +46,7 @@ vi.mock("@/lib/auth", () => ({
 }));
 
 vi.mock("@/server/mcp/server", () => ({
-  createOpenSeoMcpServer: (props?: unknown) => {
+  createOpenSeoMcpServer: (props: McpProps) => {
     selfHostedAuthMocks.createOpenSeoMcpServer(props);
     return new McpServer({
       name: "OpenSEO MCP",
@@ -144,6 +146,40 @@ describe("handleSelfHostedOpenSeoMcpRequest", () => {
     });
   });
 
+  afterEach(() => {
+    delete env.AUTH_MODE;
+    delete env.BETTER_AUTH_URL;
+    delete env.OPENSEO_ADDITIONAL_ORIGINS;
+    delete env.OPENSEO_OPERATOR_SECRET;
+  });
+
+  it.each([
+    ["https://secondary.example.com", 200],
+    ["chrome-extension://pghallcbnfabbgfijhbcldaapmgidnaa", 200],
+    ["https://secondary.example.com:8443", 403],
+  ])(
+    "checks the standalone no-auth browser origin %s",
+    async (origin, status) => {
+      env.AUTH_MODE = "local_noauth";
+      env.BETTER_AUTH_URL = "https://open-seo.test";
+      env.OPENSEO_ADDITIONAL_ORIGINS = "https://secondary.example.com";
+      env.OPENSEO_OPERATOR_SECRET = "s".repeat(32);
+      const request = new Request(
+        "https://secondary.example.com/mcp",
+        createMcpRequest({ Origin: origin }),
+      );
+
+      const response = await handleSelfHostedOpenSeoMcpRequest(
+        request,
+        "local_noauth",
+        {},
+        ctx,
+      );
+
+      expect(response.status).toBe(status);
+    },
+  );
+
   it.each([
     [
       "local_noauth" as const,
@@ -217,6 +253,34 @@ describe("handleAuthenticatedOpenSeoMcpRequest", () => {
   beforeEach(() => {
     authRepositoryMocks.getMembership.mockResolvedValue({ role: "owner" });
     findClaimingUser.mockResolvedValue(null);
+  });
+
+  afterEach(() => {
+    delete env.AUTH_MODE;
+    delete env.BETTER_AUTH_URL;
+    delete env.OPENSEO_ADDITIONAL_ORIGINS;
+  });
+
+  it("accepts an authenticated MCP browser request on the additional host", async () => {
+    env.AUTH_MODE = "password";
+    env.BETTER_AUTH_URL = "https://open-seo.test";
+    const additionalOrigin = "https://secondary.example.com";
+    env.OPENSEO_ADDITIONAL_ORIGINS = additionalOrigin;
+    const request = new Request(
+      `${additionalOrigin}/mcp`,
+      createMcpRequest({ Origin: additionalOrigin }),
+    );
+
+    const response = await handleAuthenticatedOpenSeoMcpRequest(
+      request,
+      hostedProps(),
+      {},
+      ctx,
+    );
+
+    expect(response.status).toBe(200);
+    const props = selfHostedAuthMocks.createOpenSeoMcpServer.mock.calls[0]?.[0];
+    expect(props?.[MCP_AUTH_CONTEXT_PROP]?.baseUrl).toBe(additionalOrigin);
   });
 
   it("accepts the provider's encrypted identity and MCP scope fallback", async () => {
